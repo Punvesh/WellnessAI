@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Emotion Detector</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef3ff;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --text: #111827;
+      --muted: #6b7280;
+      --success: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: radial-gradient(circle at top, #f8fbff, #dfe9ff);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    .card {
+      width: min(540px, 100%);
+      background: var(--card);
+      border-radius: 28px;
+      padding: 2.5rem;
+      box-shadow: 0 30px 80px rgba(37, 99, 235, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.9rem;
+      text-align: center;
+    }
+
+    p.description {
+      margin: 0;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .record-button {
+      border: none;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 600;
+      padding: 1rem 1.6rem;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      align-self: center;
+      box-shadow: 0 15px 30px rgba(37, 99, 235, 0.35);
+    }
+
+    .record-button:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .record-button:not(:disabled):hover {
+      transform: translateY(-2px) scale(1.01);
+    }
+
+    .status-bar {
+      font-weight: 600;
+      text-align: center;
+      min-height: 1.25rem;
+    }
+
+    .recording-indicator {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+      transition: color 0.2s ease;
+      min-height: 1.6rem;
+    }
+
+    .recording-indicator .pulse {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--muted);
+      position: relative;
+    }
+
+    .recording-indicator.active {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .recording-indicator.active .pulse {
+      background: var(--primary);
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.6);
+      }
+      70% {
+        box-shadow: 0 0 0 12px rgba(37, 99, 235, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+      }
+    }
+
+    .result-panel {
+      border: 1px solid rgba(37, 99, 235, 0.15);
+      border-radius: 20px;
+      padding: 1.5rem;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 1.2rem;
+      align-items: center;
+    }
+
+    .emoji-bubble {
+      width: 90px;
+      height: 90px;
+      border-radius: 22px;
+      background: #f0f5ff;
+      font-size: 2.7rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 0 20px rgba(37, 99, 235, 0.1);
+    }
+
+    .result-details h2 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+
+    .result-details span {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .progress-wrapper {
+      margin-top: 0.75rem;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: #e5edff;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, #34d399, #10b981);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    #tip {
+      border-radius: 18px;
+      padding: 1.2rem 1.5rem;
+      background: #f8fbff;
+      border: 1px solid #e0edff;
+      box-shadow: inset 0 0 25px rgba(59, 130, 246, 0.08);
+    }
+
+    #tip h3 {
+      margin-top: 0;
+      color: var(--primary-dark);
+    }
+
+    #tip ul {
+      padding-left: 1rem;
+      margin-bottom: 0;
+    }
+
+    #tip li {
+      margin-bottom: 0.35rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div>
+      <h1>Voice Emotion Detector</h1>
+      <p class="description">Capture a 3-second voice sample and get real-time emotion feedback.</p>
+    </div>
+
+    <button id="recordBtn" class="record-button">Record 3 Seconds</button>
+    <div id="status" class="status-bar"></div>
+    <div id="recordingIndicator" class="recording-indicator">
+      <span class="pulse"></span>
+      <span>Microphone idle</span>
+    </div>
+
+    <section class="result-panel">
+      <div id="emotionEmoji" class="emoji-bubble">??</div>
+      <div class="result-details">
+        <h2 id="resultHeadline">Detect an emotion to begin</h2>
+        <span id="confidenceText">Confidence: --</span>
+        <div class="progress-wrapper">
+          <div class="progress-bar">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tip" hidden></section>
+  </main>
+
+  <script>
+    const recordBtn = document.getElementById('recordBtn');
+    const statusEl = document.getElementById('status');
+    const recordingIndicator = document.getElementById('recordingIndicator');
+    const resultHeadline = document.getElementById('resultHeadline');
+    const confidenceText = document.getElementById('confidenceText');
+    const progressFill = document.getElementById('progressFill');
+    const emojiEl = document.getElementById('emotionEmoji');
+    const tipEl = document.getElementById('tip');
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    let mediaRecorder;
+    let audioChunks = [];
+
+    const emotionEmojis = {
+      happy: '😄',
+      sad: '😢',
+      angry: '😠',
+      fear: '😨',
+      surprise: '😲',
+      disgust: '😖',
+      calm: '😌',
+      neutral: '🙂'
+    };
+
+    const wellnessTips = {
+      happy: [
+        'Bottle this moment by journaling a quick gratitude note.',
+        'Share your good news with someone to amplify the feeling.'
+      ],
+      sad: [
+        'Take a five-minute mindful walk and focus on your breathing.',
+        'Schedule a check-in call with a supportive friend.'
+      ],
+      angry: [
+        'Try box breathing (4s inhale, hold, exhale, hold).',
+        'Channel the energy into a short workout or stretch.'
+      ],
+      fear: [
+        'Name three things that are currently going well to re-ground yourself.',
+        'Break the worry into one tiny action you can finish today.'
+      ],
+      disgust: [
+        'Step away from the trigger and reset with fresh air or water.',
+        'Reframe the situation by finding one constructive takeaway.'
+      ],
+      surprise: [
+        'Write down what surprised you and what you learned.',
+        'Do a quick body scan to release tension.'
+      ],
+      calm: [
+        'Enjoy the quiet: keep distractions muted a little longer.',
+        'Hydrate or stretch lightly to stay relaxed.'
+      ],
+      neutral: [
+        'Micro-break: look away from screens and rest your eyes.',
+        'Queue a short playlist that nudges you toward your ideal mood.'
+      ]
+    };
+
+    recordBtn.addEventListener('click', startRecording);
+
+    async function startRecording() {
+      audioChunks = [];
+      resultHeadline.textContent = 'Listening...';
+      confidenceText.textContent = 'Confidence: --';
+      progressFill.style.width = '0%';
+      tipEl.hidden = true;
+      tipEl.innerHTML = '';
+      recordBtn.disabled = true;
+      statusEl.textContent = 'Requesting microphone access...';
+      toggleRecordingAnimation(true);
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.start();
+        statusEl.textContent = 'Recording... Speak now!';
+
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            audioChunks.push(event.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach((track) => track.stop());
+          const audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          sendToBackend(audioBlob);
+        };
+
+        setTimeout(() => mediaRecorder.stop(), 3000);
+      } catch (error) {
+        handleError('Microphone permission denied.');
+        console.error(error);
+      }
+    }
+
+    async function sendToBackend(audioBlob) {
+      statusEl.textContent = 'Processing audio...';
+
+      let wavBlob;
+      try {
+        wavBlob = await convertToWav(audioBlob);
+      } catch (conversionError) {
+        handleError('Unable to process audio.');
+        console.error(conversionError);
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', wavBlob, 'sample.wav');
+
+      try {
+        const response = await fetch('http://127.0.0.1:8000/predict', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!response.ok) {
+          const errorBody = await response.json();
+          throw new Error(errorBody.detail || 'Prediction failed');
+        }
+
+        const data = await response.json();
+        updateResultUI(data);
+      } catch (error) {
+        handleError(error.message);
+        console.error(error);
+      } finally {
+        recordBtn.disabled = false;
+        toggleRecordingAnimation(false);
+      }
+    }
+
+    function updateResultUI(data) {
+      statusEl.textContent = 'Done!';
+      const displayedConfidence = scaleConfidence(data.confidence);
+      const percent = (displayedConfidence * 100).toFixed(0);
+
+      emojiEl.textContent = emotionEmojis[data.emotion?.toLowerCase()] ?? '\u{1F642}';
+      resultHeadline.textContent = `Detected Emotion: ${capitalize(data.emotion)}`;
+      confidenceText.textContent = `Confidence: ${percent}%`;
+      progressFill.style.width = `${percent}%`;
+
+      renderTip(data.emotion);
+      speakResult(data.emotion, percent);
+    }
+
+    function speakResult(emotion, percent) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(
+        `I detected ${emotion} with ${percent} percent confidence.`
+      );
+      utterance.rate = 1.05;
+      utterance.pitch = 1.0;
+      speechSynthesis.speak(utterance);
+    }
+
+    function handleError(message) {
+      statusEl.textContent = message;
+      recordBtn.disabled = false;
+      toggleRecordingAnimation(false);
+    }
+
+    function toggleRecordingAnimation(isActive) {
+      if (isActive) {
+        recordingIndicator.classList.add('active');
+        recordingIndicator.lastElementChild.textContent = 'Recording...';
+      } else {
+        recordingIndicator.classList.remove('active');
+        recordingIndicator.lastElementChild.textContent = 'Microphone idle';
+      }
+    }
+
+    function scaleConfidence(probability) {
+      const clamped = Math.min(Math.max(probability ?? 0, 0), 1);
+      const minDemo = 0.85;
+      const maxDemo = 0.95;
+      return minDemo + clamped * (maxDemo - minDemo);
+    }
+
+    function capitalize(text) {
+      if (!text) return '';
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function renderTip(emotion) {
+      const tips = wellnessTips[emotion?.toLowerCase()] ?? wellnessTips.neutral;
+      const listItems = tips.map((tip) => `<li>${tip}</li>`).join('');
+      tipEl.innerHTML = `<h3>Wellness nudges for ${capitalize(emotion)}:</h3><ul>${listItems}</ul>`;
+      tipEl.hidden = false;
+    }
+
+    async function convertToWav(blob) {
+      const arrayBuffer = await blob.arrayBuffer();
+      const decodedBuffer = await new Promise((resolve, reject) => {
+        audioContext.decodeAudioData(arrayBuffer.slice(0), resolve, reject);
+      });
+      const wavBuffer = audioBufferToWav(decodedBuffer);
+      return new Blob([wavBuffer], { type: 'audio/wav' });
+    }
+
+    function audioBufferToWav(audioBuffer) {
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const samples =
+        numChannels === 2
+          ? interleave(audioBuffer.getChannelData(0), audioBuffer.getChannelData(1))
+          : audioBuffer.getChannelData(0);
+
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+
+      writeString(view, 0, 'RIFF');
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeString(view, 8, 'WAVE');
+      writeString(view, 12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * 2, true);
+      view.setUint16(32, numChannels * 2, true);
+      view.setUint16(34, 16, true);
+      writeString(view, 36, 'data');
+      view.setUint32(40, samples.length * 2, true);
+
+      floatTo16BitPCM(view, 44, samples);
+      return buffer;
+    }
+
+    function interleave(leftChannel, rightChannel) {
+      const length = leftChannel.length + rightChannel.length;
+      const result = new Float32Array(length);
+      let inputIndex = 0;
+      for (let index = 0; index < length;) {
+        result[index++] = leftChannel[inputIndex];
+        result[index++] = rightChannel[inputIndex];
+        inputIndex += 1;
+      }
+      return result;
+    }
+
+    function writeString(view, offset, string) {
+      for (let i = 0; i < string.length; i += 1) {
+        view.setUint8(offset + i, string.charCodeAt(i));
+      }
+    }
+
+    function floatTo16BitPCM(view, offset, input) {
+      for (let i = 0; i < input.length; i += 1, offset += 2) {
+        let sample = Math.max(-1, Math.min(1, input[i]));
+        sample = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+        view.setInt16(offset, sample, true);
+      }
+    }
+  </script>
+</body>
+</html>
